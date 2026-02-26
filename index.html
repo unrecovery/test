@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tercerías DG — Arquitectura del Sistema</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #16161f;
+    --border: #1e1e2e;
+    --border2: #2a2a3e;
+    --accent: #6c63ff;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --text: #e8e8f0;
+    --text2: #8888aa;
+    --text3: #555570;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    display: flex; align-items: center; gap: 8px;
+    height: 56px;
+  }
+  .nav-logo {
+    font-family: var(--display);
+    font-weight: 800; font-size: 15px;
+    color: var(--text);
+    margin-right: 24px;
+    letter-spacing: -0.5px;
+  }
+  .nav-logo span { color: var(--accent); }
+  .nav-tab {
+    font-family: var(--mono);
+    font-size: 11px; font-weight: 500;
+    color: var(--text3);
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: transparent;
+  }
+  .nav-tab:hover { color: var(--text2); border-color: var(--border2); }
+  .nav-tab.active {
+    color: var(--accent2);
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.08);
+  }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ─── VIEW 1: FLUJO ─── */
+  .flow-container { padding: 60px 40px; max-width: 1300px; margin: 0 auto; }
+  .flow-header { text-align: center; margin-bottom: 70px; }
+  .flow-header h1 { font-family: var(--display); font-size: 42px; font-weight: 800; letter-spacing: -2px; line-height: 1; margin-bottom: 12px; }
+  .flow-header h1 span { color: var(--accent); }
+  .flow-header p { color: var(--text2); font-size: 14px; font-family: var(--mono); }
+
+  /* FLOW DIAGRAM */
+  .flow-diagram { display: grid; grid-template-columns: 1fr 80px 1fr 80px 1fr; gap: 0; align-items: start; margin-bottom: 60px; }
+  .flow-col { display: flex; flex-direction: column; gap: 0; }
+  .flow-col-header { text-align: center; margin-bottom: 24px; }
+  .flow-col-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; padding: 5px 12px; border-radius: 20px; margin-bottom: 8px; }
+  .badge-mobile { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .badge-server { background: rgba(108,99,255,0.1); color: var(--accent2); border: 1px solid rgba(108,99,255,0.2); }
+  .badge-web { background: rgba(96,165,250,0.1); color: var(--blue); border: 1px solid rgba(96,165,250,0.2); }
+
+  .flow-col-title { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--text); }
+  .flow-col-sub { font-size: 12px; color: var(--text3); font-family: var(--mono); margin-top: 4px; }
+
+  .flow-step { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: all 0.25s; overflow: hidden; }
+  .flow-step::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 12px 0 0 12px; background: var(--step-color, var(--border2)); transition: all 0.25s; }
+  .flow-step:hover { border-color: var(--step-color, var(--border2)); background: var(--surface2); transform: translateX(3px); }
+  .flow-step:hover::before { width: 4px; }
+
+  .step-num { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-bottom: 6px; letter-spacing: 1px; }
+  .step-title { font-family: var(--display); font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; line-height: 1.3; }
+  .step-desc { font-size: 11px; color: var(--text2); line-height: 1.5; }
+  .step-tag { display: inline-block; font-family: var(--mono); font-size: 9px; padding: 2px 7px; border-radius: 4px; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ARROWS */
+  .flow-arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 80px; gap: 4px; }
+  .arrow-line { width: 40px; height: 1px; background: linear-gradient(90deg, var(--border2), var(--accent)); position: relative; }
+  .arrow-line::after { content: '›'; position: absolute; right: -8px; top: -9px; color: var(--accent); font-size: 18px; }
+  .arrow-label { font-family: var(--mono); font-size: 9px; color: var(--text3); text-align: center; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px; writing-mode: horizontal-tb; }
+
+  /* DATA TYPES LEGEND */
+  .legend-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 20px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; font-size: 12px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* SYNC FLOW */
+  .sync-section { margin-top: 50px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px; }
+  .sync-title { font-family: var(--display); font-size: 20px; font-weight: 700; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; }
+  .sync-badge { font-family: var(--mono); font-size: 10px; background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); padding: 3px 10px; border-radius: 4px; letter-spacing: 1px; text-transform: uppercase; }
+  .sync-phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .sync-phase { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 20px; position: relative; }
+  .phase-num { position: absolute; top: -12px; left: 16px; background: var(--accent); color: white; font-family: var(--mono); font-size: 10px; font-weight: 500; padding: 2px 10px; border-radius: 4px; }
+  .phase-title { font-family: var(--display); font-size: 14px; font-weight: 600; margin-bottom: 10px; margin-top: 4px; }
+  .phase-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--text2); margin-bottom: 6px; line-height: 1.4; }
+  .phase-item::before { content: '→'; color: var(--accent); font-family: var(--mono); flex-shrink: 0; margin-top: 1px; }
+
+  /* ─── VIEW 2: MOCKUPS ─── */
+  .mockup-container { padding: 40px; max-width: 1400px; margin: 0 auto; }
+  .mockup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+  .mockup-header h2 { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+  .screen-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .screen-tab { font-family: var(--mono); font-size: 11px; color: var(--text3); padding: 6px 14px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.5px; background: transparent; }
+  .screen-tab:hover { color: var(--text2); border-color: var(--border2); }
+  .screen-tab.active { color: var(--accent2); border-color: var(--accent); background: rgba(108,99,255,0.08); }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* BROWSER FRAME */
+  .browser-frame { background: var(--surface2); border: 1px solid var(--border2); border-radius: 16px; overflow: hidden; box-shadow: 0 40px 80px rgba(0,0,0,0.5); }
+  .browser-chrome { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  .browser-dots { display: flex; gap: 6px; }
+  .browser-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .browser-url { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  /* ── GLOBALS (DASHBOARD/SIDEBAR) ── */
+  .dash-layout { display: grid; grid-template-columns: 220px 1fr; min-height: 600px; }
+  .dash-sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 24px 0; }
+  .sidebar-logo { padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .sidebar-logo-text { font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--text); }
+  .sidebar-logo-text span { color: var(--accent); }
+  .sidebar-logo-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+  .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 9px 20px; font-size: 13px; color: var(--text2); cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent; }
+  .sidebar-item:hover { color: var(--text); background: var(--surface2); }
+  .sidebar-item.active { color: var(--accent2); background: rgba(108,99,255,0.06); border-left-color: var(--accent); }
+  .sidebar-icon { width: 16px; opacity: 0.7; font-size: 14px; }
+  .sidebar-section { font-family: var(--mono); font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 1.5px; padding: 16px 20px 6px; }
+
+  .dash-main { background: var(--bg); padding: 28px; overflow: hidden; }
+  .dash-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .dash-title { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .dash-date { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; position: relative; overflow: hidden; }
+  .kpi-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--kpi-color); opacity: 0.6; }
+  .kpi-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .kpi-value { font-family: var(--display); font-size: 28px; font-weight: 800; color: var(--text); letter-spacing: -1px; }
+  .kpi-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .kpi-badge { display: inline-block; font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 4px; margin-top: 6px; }
+
+  .dash-grid { display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card-title { font-family: var(--display); font-size: 14px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .card-action { font-family: var(--mono); font-size: 10px; color: var(--accent); cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Estaciones list */
+  .estacion-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .estacion-item:last-child { border-bottom: none; }
+  .estacion-num { font-family: var(--mono); font-size: 10px; color: var(--text3); width: 30px; flex-shrink: 0; }
+  .estacion-name { font-size: 12px; font-weight: 500; flex: 1; }
+  .estacion-bar-wrap { width: 80px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .estacion-bar { height: 100%; background: var(--accent); border-radius: 2px; }
+  .estacion-pct { font-family: var(--mono); font-size: 11px; color: var(--text2); width: 32px; text-align: right; }
+
+  /* Hallazgos donuts simulados */
+  .hallazgos-list { display: flex; flex-direction: column; gap: 10px; }
+  .hallazgo-row { display: flex; align-items: center; gap: 10px; }
+  .hallazgo-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .hallazgo-label { font-size: 12px; flex: 1; }
+  .hallazgo-count { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .hallazgo-bar-wrap { width: 60px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .hallazgo-bar { height: 100%; border-radius: 2px; }
+
+  /* ── REVISION MESA ── */
+  .review-layout { display: grid; grid-template-columns: 260px 1fr 300px; min-height: 620px; }
+  .review-sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 0; overflow: hidden; }
+  .review-sidebar-title { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1.5px; padding: 0 16px 12px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+  .review-zona { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent; }
+  .review-zona:hover { background: var(--surface2); }
+  .review-zona.active { background: rgba(108,99,255,0.06); border-left-color: var(--accent); }
+  .zona-name { font-size: 12px; color: var(--text2); }
+  .zona-count { font-family: var(--mono); font-size: 10px; color: var(--text3); background: var(--bg); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+
+  .review-main { background: var(--bg); padding: 20px; }
+  .review-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .review-title { font-family: var(--display); font-size: 18px; font-weight: 700; }
+  .review-actions { display: flex; gap: 8px; }
+
+  .btn { font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 7px 14px; border-radius: 7px; cursor: pointer; border: none; transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.5px; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border2); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-green { background: rgba(52,211,153,0.15); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+
+  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .photo-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.2s; position: relative; }
+  .photo-card:hover { border-color: var(--accent); transform: scale(1.02); }
+  .photo-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108,99,255,0.3); }
+  .photo-thumb { aspect-ratio: 4/3; background: var(--surface2); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .photo-sim { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .photo-bar-bottom { background: black; padding: 5px 8px; font-family: var(--mono); font-size: 8px; color: white; line-height: 1.4; }
+  .photo-meta { padding: 8px 10px; }
+  .photo-elemento { font-size: 11px; font-weight: 500; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo-status { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 9px; padding: 2px 7px; border-radius: 4px; }
+  .status-ok { background: rgba(52,211,153,0.1); color: var(--green); }
+  .status-obs { background: rgba(251,191,36,0.1); color: var(--yellow); }
+  .status-video { background: rgba(96,165,250,0.1); color: var(--blue); }
+
+  .video-card { grid-column: span 1; background: var(--surface); border: 1px solid rgba(96,165,250,0.2); border-radius: 10px; aspect-ratio: 4/3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s; }
+  .video-card:hover { background: var(--surface2); border-color: var(--blue); }
+  .video-play { width: 36px; height: 36px; background: rgba(96,165,250,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .video-label { font-size: 11px; color: var(--blue); font-family: var(--mono); }
+  .video-filename { font-size: 9px; color: var(--text3); font-family: var(--mono); }
+
+  .review-panel { background: var(--surface); border-left: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .panel-title { font-family: var(--display); font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .panel-field { margin-bottom: 12px; }
+  .field-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+  .field-value { font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; line-height: 1.5; }
+  .field-obs { font-size: 12px; background: rgba(251,191,36,0.05); border: 1px solid rgba(251,191,36,0.15); border-radius: 6px; padding: 8px 10px; color: var(--yellow); line-height: 1.5; }
+  .panel-divider { height: 1px; background: var(--border); }
+  .panel-actions { display: flex; flex-direction: column; gap: 8px; }
+
+  /* ── KANBAN ── */
+  .kanban-layout { background: var(--bg); padding: 24px; min-height: 600px; }
+  .kanban-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .kanban-title { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .kanban-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kanban-col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .kanban-col-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .kanban-col-name { font-family: var(--display); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .col-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .col-count { font-family: var(--mono); font-size: 11px; color: var(--text3); background: var(--bg); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); }
+  .kanban-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; cursor: grab; transition: all 0.2s; border-left: 3px solid var(--card-color, var(--border)); }
+  .kanban-card:hover { border-color: var(--card-color, var(--border2)); background: var(--surface2); transform: translateY(-1px); }
+  .card-folio { font-family: var(--mono); font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+  .card-issue { font-size: 12px; font-weight: 500; margin-bottom: 8px; line-height: 1.4; }
+  .card-meta { display: flex; align-items: center; justify-content: space-between; }
+  .card-estacion { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+  .card-deadline { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 4px; }
+  .deadline-ok { background: rgba(52,211,153,0.1); color: var(--green); }
+  .deadline-warn { background: rgba(251,191,36,0.1); color: var(--yellow); }
+  .deadline-late { background: rgba(248,113,113,0.1); color: var(--red); }
+  .sev-chip { display: inline-block; font-family: var(--mono); font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-bottom: 6px; }
+  .sev-alta { background: rgba(248,113,113,0.1); color: var(--red); }
+  .sev-media { background: rgba(251,191,36,0.1); color: var(--yellow); }
+  .sev-baja { background: rgba(52,211,153,0.1); color: var(--green); }
+
+  /* ── PDF ── */
+  .pdf-layout { display: grid; grid-template-columns: 1fr 380px; min-height: 640px; }
+  .pdf-preview { background: #e8e8e8; padding: 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow: hidden; }
+  .pdf-page { background: white; width: 380px; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); padding: 32px; color: #333; }
+  .pdf-header-sim { display: flex; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid #4A4675; }
+  .pdf-logo-box { width: 50px; height: 50px; background: linear-gradient(135deg, #4A4675, #6c63ff); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 14px; flex-shrink: 0; }
+  .pdf-header-text h3 { font-size: 13px; font-weight: 700; color: #111; font-family: var(--display); }
+  .pdf-header-text p { font-size: 10px; color: #4A4675; }
+  .pdf-info-box { background: #f5f5f5; border-radius: 6px; padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+  .pdf-info-item { font-size: 10px; }
+  .pdf-info-label { color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; font-size: 9px; }
+  .pdf-info-value { color: #111; margin-top: 2px; }
+  .pdf-zone-title { font-size: 11px; font-weight: 700; color: #4A4675; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #eee; padding-bottom: 6px; margin-bottom: 12px; }
+  .pdf-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .pdf-photo-box { background: #ddd; aspect-ratio: 4/3; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 5px; border: 1px solid #ccc; position: relative; overflow: hidden; }
+  .pdf-photo-watermark { position: absolute; bottom: 0; left: 0; right: 0; background: black; padding: 3px 5px; font-size: 7px; color: white; font-family: var(--mono); line-height: 1.3; }
+  .pdf-chip { display: inline-block; font-size: 8px; font-weight: 700; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .pdf-chip-ok { background: #E8F5E9; color: #2E7D32; }
+  .pdf-chip-obs { background: #FFEBEE; color: #C62828; }
+  .pdf-photo-name { font-size: 9px; color: #444; font-weight: 600; margin-bottom: 3px; }
+  .pdf-obs-text { font-size: 9px; color: #666; font-style: italic; margin-top: 3px; }
+  .pdf-sign-area { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee; }
+  .pdf-sign-box { text-align: center; }
+  .pdf-sign-line { border-top: 1px solid #333; margin: 30px 8px 6px; }
+  .pdf-sign-name { font-size: 9px; font-weight: 700; color: #111; }
+  .pdf-sign-role { font-size: 8px; color: #888; }
+
+  .pdf-panel { background: var(--surface); border-left: 1px solid var(--border); padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+  .pdf-panel-title { font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+  .pdf-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--text); font-family: var(--sans); outline: none; transition: border-color 0.2s; }
+  .pdf-input:focus { border-color: var(--accent); }
+  .pdf-input-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .sign-placeholder { width: 100%; height: 80px; background: var(--bg); border: 1px dashed var(--border2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text3); cursor: pointer; transition: all 0.2s; }
+  .sign-placeholder:hover { border-color: var(--accent); color: var(--accent2); }
+  .sign-captured { border-style: solid; border-color: rgba(52,211,153,0.3); color: var(--green); background: rgba(52,211,153,0.05); }
+  .pdf-generate-btn { width: 100%; background: var(--accent); color: white; border: none; border-radius: 10px; padding: 14px; font-family: var(--display); font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s; letter-spacing: -0.3px; margin-top: auto; }
+  .pdf-generate-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+
+  /* ── TABLES & LISTS ── */
+  .table-container { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 20px; }
+  .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .data-table th { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; padding: 14px 20px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+  .data-table td { padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text); vertical-align: middle; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase; }
+  .status-active { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .status-inactive { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .status-warning { background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; font-family: var(--display); }
+  .user-cell { display: flex; align-items: center; gap: 12px; }
+  .user-info-name { font-weight: 500; margin-bottom: 2px; }
+  .user-info-mail { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+  .toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(248,113,113,0.2); border: 1px solid var(--red); transition: .3s; border-radius: 24px; }
+  .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: var(--red); transition: .3s; border-radius: 50%; }
+  input:checked + .toggle-slider { background-color: rgba(52,211,153,0.2); border-color: var(--green); }
+  input:checked + .toggle-slider:before { transform: translateX(20px); background-color: var(--green); }
+
+  .inner-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .inner-tab { padding: 10px 0; font-family: var(--mono); font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .inner-tab:hover { color: var(--text); }
+  .inner-tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+  /* ── SCHEMA VIEW ── */
+  .schema-container { padding: 50px 40px; max-width: 1200px; margin: 0 auto; }
+  .schema-header { text-align: center; margin-bottom: 50px; }
+  .schema-header h2 { font-family: var(--display); font-size: 36px; font-weight: 800; letter-spacing: -1.5px; margin-bottom: 10px; }
+  .schema-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .schema-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .schema-card-header { background: var(--surface2); padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .schema-table-name { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--accent2); }
+  .schema-row-count { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .schema-fields { padding: 12px 0; }
+  .schema-field { display: flex; align-items: center; gap: 10px; padding: 5px 18px; font-size: 12px; transition: background 0.15s; }
+  .schema-field:hover { background: var(--surface2); }
+  .field-pk { font-family: var(--mono); font-size: 9px; color: var(--yellow); background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.2); padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+  .field-fk { font-family: var(--mono); font-size: 9px; color: var(--blue); background: rgba(96,165,250,0.1); border: 1px solid rgba(96,165,250,0.2); padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+  .field-new { font-family: var(--mono); font-size: 9px; color: var(--green); background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.2); padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+  .field-name { font-family: var(--mono); color: var(--text); flex: 1; }
+  .field-type { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .field-note { font-size: 10px; color: var(--text3); padding: 4px 18px 10px; font-style: italic; border-top: 1px solid var(--border); margin-top: 4px; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .view.active { animation: fadeIn 0.3s ease; }
+  .screen.active { animation: fadeIn 0.25s ease; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Tercerías<span>DG</span></div>
+  <button class="nav-tab active" onclick="showView('flow')">① Flujo del Sistema</button>
+  <button class="nav-tab" onclick="showView('mockups')">② Mockups Web</button>
+  <button class="nav-tab" onclick="showView('schema')">③ Modelo de Datos</button>
+</nav>
+
+<!-- ═══════════════ VIEW 1: FLUJO ═══════════════ -->
+<div id="view-flow" class="view active">
+  <div class="flow-container">
+    <div class="flow-header">
+      <h1>Ecosistema <span>Completo</span></h1>
+      <p>// cómo fluye la información desde el auditor hasta el supervisor corporativo</p>
+    </div>
+
+    <div class="flow-diagram">
+      <div class="flow-col">
+        <div class="flow-col-header">
+          <div class="flow-col-badge badge-mobile">📱 Android</div>
+          <div class="flow-col-title">App Móvil</div>
+          <div class="flow-col-sub">// offline-first · ya existe</div>
+        </div>
+
+        <div class="flow-step" style="--step-color: #34d399">
+          <div class="step-num">01</div>
+          <div class="step-title">Selección de contexto</div>
+          <div class="step-desc">Auditor elige Estación (ej: 3108 - OLMECA I), luego Zona (ej: 02. Almacenamiento) y finalmente el Elemento Técnico.</div>
+          <span class="step-tag tag-exists">Ya existe</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #34d399">
+          <div class="step-num">02</div>
+          <div class="step-title">Captura de evidencia</div>
+          <div class="step-desc">Cámara nativa para Foto/Video. Escáner ML Kit para Zona 06. Corrección EXIF automática en background.</div>
+          <span class="step-tag tag-exists">Ya existe</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #34d399">
+          <div class="step-num">03</div>
+          <div class="step-title">Procesamiento de imagen</div>
+          <div class="step-desc">Marca de agua con estación + fecha/hora. Si hay observación: barra negra inferior quemada en el JPG. Compresión JPEG 90%.</div>
+          <span class="step-tag tag-exists">Ya existe</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #34d399">
+          <div class="step-num">04</div>
+          <div class="step-title">Almacenamiento local</div>
+          <div class="step-desc">JPG/MP4 → carpeta física del teléfono. Metadata → Room SQLite. Todo funciona 100% sin internet.</div>
+          <span class="step-tag tag-exists">Ya existe</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #fbbf24">
+          <div class="step-num">05</div>
+          <div class="step-title">Marcado para sync</div>
+          <div class="step-desc">Nueva lógica: al guardar, la evidencia se marca como sincronizado=false en Room. Dos campos nuevos en EvidenciaEntity.</div>
+          <span class="step-tag tag-new">Nuevo · mínimo</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #fbbf24">
+          <div class="step-num">06</div>
+          <div class="step-title">SyncManager en background</div>
+          <div class="step-desc">Al detectar WiFi: primero sube JSON de metadata, luego archivos físicos uno a uno con reintentos. El auditor no nota nada.</div>
+          <span class="step-tag tag-new">Nuevo · WorkManager</span>
+        </div>
+      </div>
+
+      <div class="flow-arrow">
+        <div class="arrow-line"></div>
+        <div class="arrow-label">JSON<br>+<br>Files</div>
+        <div style="margin-top:16px; font-size:11px; color:var(--text3); font-family:var(--mono); text-align:center;">WiFi /<br>4G</div>
+      </div>
+
+      <div class="flow-col">
+        <div class="flow-col-header">
+          <div class="flow-col-badge badge-server">⚙ Node.js</div>
+          <div class="flow-col-title">API + Servidor</div>
+          <div class="flow-col-sub">// self-hosted · por construir</div>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">A</div>
+          <div class="step-title">Autenticación + MDM</div>
+          <div class="step-desc">Valida JWT del usuario + ANDROID_ID del hardware contra DispositivosAutorizados. Kill Switch si Activo=false.</div>
+          <span class="step-tag tag-new">Nuevo · Fastify</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">B</div>
+          <div class="step-title">Resolución de IDs</div>
+          <div class="step-desc">Convierte strings de la app (zona, estación, código técnico) en los IDs enteros del modelo relacional SQL Server.</div>
+          <span class="step-tag tag-new">Nuevo · Prisma ORM</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">C</div>
+          <div class="step-title">Recepción de archivos</div>
+          <div class="step-desc">multipart/form-data. Guarda JPG/MP4 en /var/tdg-storage/{año}/{mes}/{estacion}/{folio}/. Retorna ruta relativa.</div>
+          <span class="step-tag tag-new">Nuevo · File System</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">D</div>
+          <div class="step-title">Persistencia en SQL Server</div>
+          <div class="step-desc">Guarda metadata en DetalleAuditoria con RutaArchivoServidor (ruta relativa, nunca absoluta). Genera FolioReporte único.</div>
+          <span class="step-tag tag-new">Nuevo · SQL Server</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">E</div>
+          <div class="step-title">Servicio de archivos seguro</div>
+          <div class="step-desc">Nginx sirve los archivos con URLs firmadas HMAC de 30 min. Nunca expone rutas físicas del servidor.</div>
+          <span class="step-tag tag-new">Nuevo · Nginx</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #6c63ff">
+          <div class="step-num">F</div>
+          <div class="step-title">API para el backoffice</div>
+          <div class="step-desc">Endpoints REST para Dashboard, Mesa de Revisión, Kanban y Catálogos. Responde a la app web con JSON paginado.</div>
+          <span class="step-tag tag-new">Nuevo · REST</span>
+        </div>
+      </div>
+
+      <div class="flow-arrow">
+        <div class="arrow-line"></div>
+        <div class="arrow-label">JSON<br>+<br>URLs</div>
+        <div style="margin-top:16px; font-size:11px; color:var(--text3); font-family:var(--mono); text-align:center;">HTTPS<br>browser</div>
+      </div>
+
+      <div class="flow-col">
+        <div class="flow-col-header">
+          <div class="flow-col-badge badge-web">🌐 Next.js</div>
+          <div class="flow-col-title">App Web</div>
+          <div class="flow-col-sub">// backoffice corporativo · por construir</div>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">I</div>
+          <div class="step-title">Dashboard ejecutivo</div>
+          <div class="step-desc">Vista global de todas las estaciones: % de avance, conteo de hallazgos, mapa de estaciones auditadas.</div>
+          <span class="step-tag tag-new">Nuevo · Recharts</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">II</div>
+          <div class="step-title">Mesa de Revisión</div>
+          <div class="step-desc">Grid igual al tablero de la app. Fotos JPG directamente en browser. Videos MP4 con player nativo HTML5. Visor de observaciones.</div>
+          <span class="step-tag tag-new">Nuevo · Next.js</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">III</div>
+          <div class="step-title">Aprobación y PDF</div>
+          <div class="step-desc">Supervisor aprueba el reporte. Genera PDF idéntico al de la app (mismo layout, chips CUMPLE/OBSERVACIÓN, firmas en canvas). Descarga directa.</div>
+          <span class="step-tag tag-new">@react-pdf/renderer</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">IV</div>
+          <div class="step-title">Kanban de Hallazgos</div>
+          <div class="step-desc">Tablero arrastrable: Abierto → En Reparación → Solventado. Alertas visuales de fechas excedidas. Planes de acción asignables.</div>
+          <span class="step-tag tag-new">Nuevo · dnd-kit</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">V</div>
+          <div class="step-title">Gestor de catálogos</div>
+          <div class="step-desc">CRUD completo para Zonas, Elementos Técnicos, Normativas y Estaciones. Cambios se sincronizan a la app en el próximo login.</div>
+          <span class="step-tag tag-new">Nuevo · Forms</span>
+        </div>
+
+        <div class="flow-step" style="--step-color: #60a5fa">
+          <div class="step-num">VI</div>
+          <div class="step-title">Administración MDM</div>
+          <div class="step-desc">Registro de dispositivos autorizados. Kill Switch por hardware. Gestión de usuarios y roles desde el backoffice.</div>
+          <span class="step-tag tag-new">Nuevo · Admin</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYNC PHASES -->
+    <div class="sync-section">
+      <div class="sync-title">
+        Fases del Proceso de Sincronización
+        <span class="sync-badge">Detalle técnico</span>
+      </div>
+      <div class="sync-phases">
+        <div class="sync-phase">
+          <div class="phase-num">FASE 1 — RÁPIDA</div>
+          <div class="phase-title">Subida de Metadata</div>
+          <div class="phase-item">App envía JSON con todos los registros pendientes (sin archivos)</div>
+          <div class="phase-item">Servidor resuelve: "3108 - OLMECA I" → IdEstacion=1</div>
+          <div class="phase-item">Servidor crea registros en DetalleAuditoria</div>
+          <div class="phase-item">Responde con mapa: idLocal → idDetalleServidor</div>
+          <div class="phase-item">App actualiza Room con los IDs del servidor</div>
+        </div>
+        <div class="sync-phase">
+          <div class="phase-num">FASE 2 — LENTA</div>
+          <div class="phase-title">Subida de Archivos</div>
+          <div class="phase-item">Por cada evidencia: sube el JPG o MP4 físico</div>
+          <div class="phase-item">Servidor guarda en carpeta jerárquica por fecha/estación</div>
+          <div class="phase-item">Servidor actualiza RutaArchivoServidor en la BD</div>
+          <div class="phase-item">App marca esa evidencia como sincronizado=true en Room</div>
+          <div class="phase-item">Si falla, WorkManager reintenta en el siguiente ciclo</div>
+        </div>
+        <div class="sync-phase">
+          <div class="phase-num">FASE 3 — VERIFICACIÓN</div>
+          <div class="phase-title">Confirmación Final</div>
+          <div class="phase-item">App consulta /sync/verificar con lista de IDs subidos</div>
+          <div class="phase-item">Servidor confirma cuáles están completos (metadata + archivo)</div>
+          <div class="phase-item">App reintenta los que el servidor reporta como faltantes</div>
+          <div class="phase-item">Notificación local al auditor: "X evidencias sincronizadas"</div>
+          <div class="phase-item">Estado final: todo en servidor = la web los ve en tiempo real</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend-row" style="margin-top:30px;">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Ya existe en la app Android</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>Modificación mínima en Android</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Nuevo — Backend (Fastify + Prisma)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Nuevo — Frontend Web (Next.js)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 2: MOCKUPS ═══════════════ -->
+<div id="view-mockups" class="view">
+  <div class="mockup-container">
+    <div class="mockup-header">
+      <h2>Mockups del Backoffice Web</h2>
+      <div class="screen-tabs">
+        <button class="screen-tab active" onclick="showScreen('dashboard')">Dashboard</button>
+        <button class="screen-tab" onclick="showScreen('estaciones')">Directorio Estaciones</button>
+        <button class="screen-tab" onclick="showScreen('revision')">Mesa de Revisión</button>
+        <button class="screen-tab" onclick="showScreen('kanban')">Kanban</button>
+        <button class="screen-tab" onclick="showScreen('pdf')">Generador PDF</button>
+        <div style="width: 2px; height: 16px; background: var(--border); margin: 6px 8px;"></div>
+        <button class="screen-tab" onclick="showScreen('catalogos')">Catálogos</button>
+        <button class="screen-tab" onclick="showScreen('usuarios')">Usuarios</button>
+        <button class="screen-tab" onclick="showScreen('mdm')">Dispositivos MDM</button>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: DASHBOARD ================== -->
+    <div id="screen-dashboard" class="screen active">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots"><div class="browser-dot" style="background:#f87171"></div><div class="browser-dot" style="background:#fbbf24"></div><div class="browser-dot" style="background:#34d399"></div></div>
+          <div class="browser-url">https://tdg.tuservidor.com/dashboard</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="dash-main">
+            <div class="dash-topbar">
+              <div class="dash-title">Panel de Control</div>
+              <div class="dash-date" style="font-family:var(--mono); font-size:11px; color:var(--text3)">// 14 estaciones activas · Tabasco, México</div>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-card" style="--kpi-color: #6c63ff"><div class="kpi-label">Auditorías activas</div><div class="kpi-value">14</div><div class="kpi-sub">estaciones en proceso</div><span class="kpi-badge" style="background:rgba(108,99,255,0.1); color:var(--accent2)">2 pendientes</span></div>
+              <div class="kpi-card" style="--kpi-color: #34d399"><div class="kpi-label">Evidencias sync</div><div class="kpi-value">847</div><div class="kpi-sub">fotos + videos recibidos</div><span class="kpi-badge" style="background:rgba(52,211,153,0.1); color:var(--green)">+23 hoy</span></div>
+              <div class="kpi-card" style="--kpi-color: #f87171"><div class="kpi-label">Hallazgos abiertos</div><div class="kpi-value">31</div><div class="kpi-sub">requieren atención</div><span class="kpi-badge" style="background:rgba(248,113,113,0.1); color:var(--red)">8 vencidos</span></div>
+              <div class="kpi-card" style="--kpi-color: #fbbf24"><div class="kpi-label">Avance global</div><div class="kpi-value">67%</div><div class="kpi-sub">promedio todas estaciones</div><span class="kpi-badge" style="background:rgba(251,191,36,0.1); color:var(--yellow)">↑ vs sem anterior</span></div>
+            </div>
+            
+            <div class="dash-grid">
+              <div class="chart-card">
+                <div class="card-title">Avance por Estación <span class="card-action">ver todas →</span></div>
+                <div class="estacion-item"><div class="estacion-num">3108</div><div class="estacion-name">OLMECA I</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:88%"></div></div><div class="estacion-pct">88%</div></div>
+                <div class="estacion-item"><div class="estacion-num">4687</div><div class="estacion-name">SAMARIA</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:74%"></div></div><div class="estacion-pct">74%</div></div>
+                <div class="estacion-item"><div class="estacion-num">4685</div><div class="estacion-name">OLMECA II</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:61%"></div></div><div class="estacion-pct">61%</div></div>
+                <div class="estacion-item"><div class="estacion-num">4683</div><div class="estacion-name">TABSCOOB</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:55%"></div></div><div class="estacion-pct">55%</div></div>
+                <div class="estacion-item"><div class="estacion-num">4682</div><div class="estacion-name">PLAYAS VH</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:42%"></div></div><div class="estacion-pct">42%</div></div>
+                <div class="estacion-item"><div class="estacion-num">4680</div><div class="estacion-name">PARADOR</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:38%"></div></div><div class="estacion-pct">38%</div></div>
+                <div class="estacion-item"><div class="estacion-num">20282</div><div class="estacion-name">PARAISO</div><div class="estacion-bar-wrap"><div class="estacion-bar" style="width:91%; background:var(--green)"></div></div><div class="estacion-pct" style="color:var(--green)">91%</div></div>
+              </div>
+              <div class="chart-card">
+                <div class="card-title">Hallazgos por Severidad</div>
+                <div class="hallazgos-list">
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--red)"></div><div class="hallazgo-label" style="font-size:12px">Alta severidad</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:52%; background:var(--red)"></div></div><div class="hallazgo-count" style="color:var(--red)">8</div></div>
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--yellow)"></div><div class="hallazgo-label" style="font-size:12px">Media severidad</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:75%; background:var(--yellow)"></div></div><div class="hallazgo-count" style="color:var(--yellow)">16</div></div>
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--green)"></div><div class="hallazgo-label" style="font-size:12px">Baja severidad</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:33%; background:var(--green)"></div></div><div class="hallazgo-count" style="color:var(--green)">7</div></div>
+                  <div style="height:16px"></div>
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--accent)"></div><div class="hallazgo-label" style="font-size:12px">Abiertos</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:60%; background:var(--accent)"></div></div><div class="hallazgo-count" style="color:var(--accent2)">19</div></div>
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--blue)"></div><div class="hallazgo-label" style="font-size:12px">En reparación</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:36%; background:var(--blue)"></div></div><div class="hallazgo-count" style="color:var(--blue)">12</div></div>
+                  <div class="hallazgo-row"><div class="hallazgo-dot" style="background:var(--green)"></div><div class="hallazgo-label" style="font-size:12px">Solventados</div><div class="hallazgo-bar-wrap"><div class="hallazgo-bar" style="width:100%; background:var(--green)"></div></div><div class="hallazgo-count" style="color:var(--green)">43</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: ESTACIONES (AVANCE GLOBAL) ================== -->
+    <div id="screen-estaciones" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots"><div class="browser-dot" style="background:#f87171"></div><div class="browser-dot" style="background:#fbbf24"></div><div class="browser-dot" style="background:#34d399"></div></div>
+          <div class="browser-url">https://tdg.tuservidor.com/estaciones</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="dash-main">
+            <div class="dash-topbar">
+              <div class="dash-title">Directorio de Estaciones</div>
+              <div>
+                <button class="btn btn-ghost">Filtros</button>
+                <button class="btn btn-primary">+ Nueva Estación</button>
+              </div>
+            </div>
+            
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID/Clave</th>
+                    <th>Nombre Estación</th>
+                    <th>Auditor Asignado</th>
+                    <th>Avance General</th>
+                    <th>Hallazgos</th>
+                    <th>Estatus</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--accent2)">3108</td>
+                    <td style="font-weight:600">OLMECA I</td>
+                    <td><div class="user-cell"><div class="avatar" style="width:24px;height:24px;font-size:9px">LC</div><span>Liz Y. Cordova</span></div></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="flex:1; height:6px; background:var(--border); border-radius:3px;"><div style="height:100%; width:88%; background:var(--green); border-radius:3px;"></div></div>
+                        <span style="font-family:var(--mono); font-size:11px">88%</span>
+                      </div>
+                    </td>
+                    <td><span class="status-badge status-inactive" style="background:transparent; padding:2px 6px">2 Críticos</span></td>
+                    <td><span class="status-badge status-active">En Proceso</span></td>
+                    <td style="text-align:right"><button class="btn btn-ghost" style="padding:4px 8px; font-size:10px">Revisar →</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--accent2)">4687</td>
+                    <td style="font-weight:600">SAMARIA</td>
+                    <td><div class="user-cell"><div class="avatar" style="width:24px;height:24px;font-size:9px;background:var(--blue)">MA</div><span>Miguel A.</span></div></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="flex:1; height:6px; background:var(--border); border-radius:3px;"><div style="height:100%; width:100%; background:var(--green); border-radius:3px;"></div></div>
+                        <span style="font-family:var(--mono); font-size:11px; color:var(--green)">100%</span>
+                      </div>
+                    </td>
+                    <td><span class="status-badge status-active" style="background:transparent; padding:2px 6px">0 Abiertos</span></td>
+                    <td><span class="status-badge status-active" style="color:var(--text); border-color:var(--border)">Auditada</span></td>
+                    <td style="text-align:right"><button class="btn btn-ghost" style="padding:4px 8px; font-size:10px">Ver PDF</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--accent2)">4685</td>
+                    <td style="font-weight:600">OLMECA II</td>
+                    <td><div class="user-cell"><div class="avatar" style="width:24px;height:24px;font-size:9px">LC</div><span>Liz Y. Cordova</span></div></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="flex:1; height:6px; background:var(--border); border-radius:3px;"><div style="height:100%; width:45%; background:var(--accent); border-radius:3px;"></div></div>
+                        <span style="font-family:var(--mono); font-size:11px">45%</span>
+                      </div>
+                    </td>
+                    <td><span class="status-badge status-warning" style="background:transparent; padding:2px 6px">5 Medios</span></td>
+                    <td><span class="status-badge status-active">En Proceso</span></td>
+                    <td style="text-align:right"><button class="btn btn-ghost" style="padding:4px 8px; font-size:10px">Revisar →</button></td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--accent2)">20282</td>
+                    <td style="font-weight:600; color:var(--text3)">PARAISO</td>
+                    <td><span style="color:var(--text3); font-style:italic">Sin asignar</span></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <div style="flex:1; height:6px; background:var(--border); border-radius:3px;"><div style="height:100%; width:0%; background:var(--accent); border-radius:3px;"></div></div>
+                        <span style="font-family:var(--mono); font-size:11px; color:var(--text3)">0%</span>
+                      </div>
+                    </td>
+                    <td>-</td>
+                    <td><span class="status-badge status-inactive" style="color:var(--text3); border-color:var(--border); background:var(--bg)">Pendiente</span></td>
+                    <td style="text-align:right"><button class="btn btn-primary" style="padding:4px 8px; font-size:10px">Asignar</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: REVISIÓN ================== -->
+    <div id="screen-revision" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots">
+            <div class="browser-dot" style="background:#f87171"></div>
+            <div class="browser-dot" style="background:#fbbf24"></div>
+            <div class="browser-dot" style="background:#34d399"></div>
+          </div>
+          <div class="browser-url">https://tdg.tuservidor.com/auditoria/3108-olmeca/revision</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="review-layout">
+            <div class="review-sidebar">
+              <div class="review-sidebar-title">3108 — OLMECA I</div>
+              <div class="review-zona"><span class="zona-name">01. Zona general</span><span class="zona-count">15</span></div>
+              <div class="review-zona active"><span class="zona-name" style="color:var(--text)">02. Zona almacenamiento</span><span class="zona-count" style="color:var(--accent2); border-color:var(--accent)">24</span></div>
+              <div class="review-zona"><span class="zona-name">03. Dispensarios</span><span class="zona-count">8</span></div>
+              <div class="review-zona"><span class="zona-name">04. Imagen</span><span class="zona-count">9</span></div>
+              <div class="review-zona"><span class="zona-name">05. Servicio</span><span class="zona-count">4</span></div>
+              <div class="review-zona"><span class="zona-name">06. Documentos</span><span class="zona-count">5</span></div>
+              <div class="review-zona"><span class="zona-name" style="color:var(--yellow)">07. Observaciones</span><span class="zona-count" style="color:var(--yellow); border-color:rgba(251,191,36,0.3)">7</span></div>
+            </div>
+            <div class="review-main">
+              <div class="review-topbar">
+                <div>
+                  <div class="review-title">02. Zona de Almacenamiento</div>
+                  <div style="font-family:var(--mono); font-size:11px; color:var(--text3); margin-top:3px">24 evidencias · 3 con observaciones</div>
+                </div>
+                <div class="review-actions">
+                  <button class="btn btn-ghost">↓ Exportar</button>
+                  <button class="btn btn-primary">✓ Aprobar Zona</button>
+                </div>
+              </div>
+              <div class="photo-grid">
+                <div class="photo-card selected">
+                  <div class="photo-thumb">
+                    <div class="photo-sim" style="background:linear-gradient(135deg, #1a2a2a, #2a3a2a); flex-direction:column; justify-content:flex-end">
+                      <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:28px;">🏭</div>
+                      <div class="photo-bar-bottom">3108 - OLMECA I | Normatividad<br>14/07/2025 09:43:22</div>
+                    </div>
+                  </div>
+                  <div class="photo-meta">
+                    <div class="photo-elemento">01. Motobombas</div>
+                    <span class="photo-status status-ok">✓ CUMPLE</span>
+                  </div>
+                </div>
+                <div class="photo-card">
+                  <div class="photo-thumb">
+                    <div class="photo-sim" style="background:linear-gradient(135deg, #2a1a1a, #3a2a1a); flex-direction:column; justify-content:flex-end">
+                      <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:28px;">⚗️</div>
+                      <div class="photo-bar-bottom">3108 - OLMECA I | Normatividad<br>14/07/2025 09:51:08</div>
+                    </div>
+                  </div>
+                  <div class="photo-meta">
+                    <div class="photo-elemento">02. Vapores</div>
+                    <span class="photo-status status-obs">⚠ OBSERVACIÓN</span>
+                  </div>
+                </div>
+                <div class="video-card">
+                  <div class="video-play">▶</div>
+                  <div class="video-label">Video MP4</div>
+                  <div class="video-filename">001_MOTO_VID_20250714.mp4</div>
+                  <span class="photo-status status-video" style="margin-top:4px">● VIDEO</span>
+                </div>
+                <div class="photo-card">
+                  <div class="photo-thumb">
+                    <div class="photo-sim" style="background:linear-gradient(135deg, #1a1a2a, #2a2a3a); flex-direction:column; justify-content:flex-end">
+                      <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:28px;">🔩</div>
+                      <div class="photo-bar-bottom">3108 - OLMECA I | Normatividad<br>14/07/2025 10:02:45</div>
+                    </div>
+                  </div>
+                  <div class="photo-meta">
+                    <div class="photo-elemento">03. Descarga</div>
+                    <span class="photo-status status-ok">✓ CUMPLE</span>
+                  </div>
+                </div>
+                <div class="photo-card">
+                  <div class="photo-thumb">
+                    <div class="photo-sim" style="background:linear-gradient(135deg, #1a2a1a, #2a3a2a); flex-direction:column; justify-content:flex-end">
+                      <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:28px;">🌊</div>
+                      <div class="photo-bar-bottom" style="color:#fbbf24">3108 - OLMECA I | Normatividad<br>14/07/2025 10:15:33</div>
+                    </div>
+                  </div>
+                  <div class="photo-meta">
+                    <div class="photo-elemento">08. Tierras físicas</div>
+                    <span class="photo-status status-obs">⚠ OBSERVACIÓN</span>
+                  </div>
+                </div>
+                <div class="photo-card">
+                  <div class="photo-thumb">
+                    <div class="photo-sim" style="background:linear-gradient(135deg, #2a2a1a, #3a3a2a); flex-direction:column; justify-content:flex-end">
+                      <div style="flex:1; display:flex; align-items:center; justify-content:center; font-size:28px;">🔒</div>
+                      <div class="photo-bar-bottom">3108 - OLMECA I | Normatividad<br>14/07/2025 10:28:11</div>
+                    </div>
+                  </div>
+                  <div class="photo-meta">
+                    <div class="photo-elemento">24. Paro emergencia</div>
+                    <span class="photo-status status-ok">✓ CUMPLE</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="review-panel">
+              <div>
+                <div class="panel-title">02. Vapores</div>
+                <div style="font-family:var(--mono); font-size:10px; color:var(--text3); margin-bottom:16px">det-abc123 · 14 Jul 2025 09:51</div>
+              </div>
+              <div class="panel-field">
+                <div class="field-label">Estación</div>
+                <div class="field-value">3108 — OLMECA I</div>
+              </div>
+              <div class="panel-field">
+                <div class="field-label">Zona</div>
+                <div class="field-value">02. Zona de almacenamiento</div>
+              </div>
+              <div class="panel-field">
+                <div class="field-label">Coordenadas</div>
+                <div class="field-value" style="color:var(--text3); font-family:var(--mono); font-size:11px">Sin GPS (null)</div>
+              </div>
+              <div class="panel-field">
+                <div class="field-label">Observación del auditor</div>
+                <div class="field-obs">Válvula recuperadora de vapores con corrosión avanzada en la rosca de cierre. Requiere reemplazo.</div>
+              </div>
+              <div class="panel-divider"></div>
+              <div class="panel-actions">
+                <button class="btn btn-green" style="width:100%">+ Crear Hallazgo</button>
+                <button class="btn btn-ghost" style="width:100%">⤓ Descargar evidencia</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: KANBAN ================== -->
+    <div id="screen-kanban" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots">
+            <div class="browser-dot" style="background:#f87171"></div>
+            <div class="browser-dot" style="background:#fbbf24"></div>
+            <div class="browser-dot" style="background:#34d399"></div>
+          </div>
+          <div class="browser-url">https://tdg.tuservidor.com/hallazgos/kanban</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="kanban-layout" style="padding-top:28px">
+            <div class="kanban-header">
+              <div class="kanban-title">Seguimiento de Hallazgos</div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-ghost">Filtrar por estación</button>
+                <button class="btn btn-ghost">Filtrar por severidad</button>
+                <button class="btn btn-primary">+ Nuevo Hallazgo</button>
+              </div>
+            </div>
+            <div class="kanban-board">
+              <!-- ABIERTO -->
+              <div class="kanban-col">
+                <div class="kanban-col-header">
+                  <div class="kanban-col-name"><div class="col-dot" style="background:var(--red)"></div>Abierto</div>
+                  <span class="col-count">8</span>
+                </div>
+                <div class="kanban-card" style="--card-color: #f87171">
+                  <div class="card-folio">RPT-2025-3108-001 · det-abc</div>
+                  <span class="sev-chip sev-alta">ALTA</span>
+                  <div class="card-issue">Válvula recuperadora de vapores con corrosión avanzada en rosca de cierre</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">3108 OLMECA I</span>
+                    <span class="card-deadline deadline-late">VENCIDO</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #f87171">
+                  <div class="card-folio">RPT-2025-4687-003 · det-xyz</div>
+                  <span class="sev-chip sev-alta">ALTA</span>
+                  <div class="card-issue">Sistema de pararrayos sin mantenimiento preventivo documentado</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4687 SAMARIA</span>
+                    <span class="card-deadline deadline-late">VENCIDO</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #fbbf24">
+                  <div class="card-folio">RPT-2025-4685-002 · det-mno</div>
+                  <span class="sev-chip sev-media">MEDIA</span>
+                  <div class="card-issue">Extintor tipo ABC vencido en cuarto eléctrico</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4685 OLMECA II</span>
+                    <span class="card-deadline deadline-warn">28 Jul</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #fbbf24">
+                  <div class="card-folio">RPT-2025-4683-001 · det-pqr</div>
+                  <span class="sev-chip sev-media">MEDIA</span>
+                  <div class="card-issue">Señalamientos de seguridad desgastados en zona de almacenamiento</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4683 TABSCOOB</span>
+                    <span class="card-deadline deadline-ok">02 Ago</span>
+                  </div>
+                </div>
+              </div>
+              <!-- EN REPARACIÓN -->
+              <div class="kanban-col">
+                <div class="kanban-col-header">
+                  <div class="kanban-col-name"><div class="col-dot" style="background:var(--yellow)"></div>En Reparación</div>
+                  <span class="col-count">5</span>
+                </div>
+                <div class="kanban-card" style="--card-color: #fbbf24">
+                  <div class="card-folio">RPT-2025-4682-002 · det-stu</div>
+                  <span class="sev-chip sev-media">MEDIA</span>
+                  <div class="card-issue">Lámparas perimetrales sin funcionamiento en 3 puntos del perímetro</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4682 PLAYAS VH</span>
+                    <span class="card-deadline deadline-warn">25 Jul</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #60a5fa">
+                  <div class="card-folio">RPT-2025-4680-001 · det-vwx</div>
+                  <span class="sev-chip sev-baja">BAJA</span>
+                  <div class="card-issue">Mangueras de descarga con marcas de desgaste físico en conectores</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4680 PARADOR</span>
+                    <span class="card-deadline deadline-ok">30 Jul</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #f87171">
+                  <div class="card-folio">RPT-2025-20282-001 · det-yza</div>
+                  <span class="sev-chip sev-alta">ALTA</span>
+                  <div class="card-issue">Fuga detectada en tubería principal de la zona de descarga</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">20282 PARAISO</span>
+                    <span class="card-deadline deadline-late">VENCIDO</span>
+                  </div>
+                </div>
+              </div>
+              <!-- SOLVENTADO -->
+              <div class="kanban-col">
+                <div class="kanban-col-header">
+                  <div class="kanban-col-name"><div class="col-dot" style="background:var(--green)"></div>Solventado</div>
+                  <span class="col-count">4</span>
+                </div>
+                <div class="kanban-card" style="--card-color: #34d399; opacity:0.75">
+                  <div class="card-folio">RPT-2025-3108-000 · det-bcd</div>
+                  <span class="sev-chip sev-baja">BAJA</span>
+                  <div class="card-issue">Cisterna sin bitácora de limpieza al corriente</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">3108 OLMECA I</span>
+                    <span class="card-deadline" style="background:rgba(52,211,153,0.1); color:var(--green)">✓ 10 Jul</span>
+                  </div>
+                </div>
+                <div class="kanban-card" style="--card-color: #34d399; opacity:0.75">
+                  <div class="card-folio">RPT-2025-4687-001 · det-efg</div>
+                  <span class="sev-chip sev-media">MEDIA</span>
+                  <div class="card-issue">Documentación SASISOPA incompleta en carpeta de implementación</div>
+                  <div class="card-meta">
+                    <span class="card-estacion">4687 SAMARIA</span>
+                    <span class="card-deadline" style="background:rgba(52,211,153,0.1); color:var(--green)">✓ 08 Jul</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: PDF ================== -->
+    <div id="screen-pdf" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots">
+            <div class="browser-dot" style="background:#f87171"></div>
+            <div class="browser-dot" style="background:#fbbf24"></div>
+            <div class="browser-dot" style="background:#34d399"></div>
+          </div>
+          <div class="browser-url">https://tdg.tuservidor.com/auditoria/3108-olmeca/generar-reporte</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="pdf-layout">
+            <div class="pdf-preview">
+              <div style="font-family:var(--mono); font-size:10px; color:#888; margin-bottom:12px; text-transform:uppercase; letter-spacing:1px;">Vista previa del reporte</div>
+              <div class="pdf-page">
+                <div class="pdf-header-sim">
+                  <div class="pdf-logo-box">TDG</div>
+                  <div class="pdf-header-text">
+                    <h3>NORMATIVIDAD</h3>
+                    <p>REPORTE FOTOGRÁFICO DE HALLAZGOS</p>
+                  </div>
+                </div>
+                <div class="pdf-info-box">
+                  <div class="pdf-info-item"><div class="pdf-info-label">Estación</div><div class="pdf-info-value">3108 — OLMECA I</div></div>
+                  <div class="pdf-info-item"><div class="pdf-info-label">Fecha</div><div class="pdf-info-value">14/07/2025</div></div>
+                  <div class="pdf-info-item"><div class="pdf-info-label">Visitado por</div><div class="pdf-info-value">LIZ Y. CORDOVA</div></div>
+                  <div class="pdf-info-item"><div class="pdf-info-label">Atendió</div><div class="pdf-info-value">K. RODRIGUEZ</div></div>
+                </div>
+                <div class="pdf-zone-title">02. ZONA DE ALMACENAMIENTO</div>
+                <div class="pdf-photo-grid">
+                  <div class="pdf-photo-item">
+                    <div class="pdf-photo-box">
+                      🏭
+                      <div class="pdf-photo-watermark">3108 - OLMECA I | Normatividad<br>14/07/2025 09:43:22</div>
+                    </div>
+                    <div class="pdf-photo-name">01. Motobombas</div>
+                    <span class="pdf-chip pdf-chip-ok">CUMPLE</span>
+                  </div>
+                  <div class="pdf-photo-item">
+                    <div class="pdf-photo-box" style="background:#d5c5c5;">
+                      ⚗️
+                      <div class="pdf-photo-watermark" style="background:rgba(0,0,0,0.85)">3108 - OLMECA I | Normatividad<br>14/07/2025 09:51:08<br>Observación: Válvula con corrosión</div>
+                    </div>
+                    <div class="pdf-photo-name">02. Vapores</div>
+                    <span class="pdf-chip pdf-chip-obs">OBSERVACIÓN</span>
+                    <div class="pdf-obs-text">"Válvula recuperadora con corrosión avanzada"</div>
+                  </div>
+                </div>
+                <div class="pdf-sign-area">
+                  <div class="pdf-sign-box">
+                    <div style="height:28px; display:flex; align-items:center; justify-content:center; font-style:italic; color:#aaa; font-size:11px;">~firma digital~</div>
+                    <div class="pdf-sign-line"></div>
+                    <div class="pdf-sign-name">K. GABRIEL RODRIGUEZ</div>
+                    <div class="pdf-sign-role">GERENTE EN TURNO</div>
+                  </div>
+                  <div class="pdf-sign-box">
+                    <div style="height:28px; display:flex; align-items:center; justify-content:center; font-style:italic; color:#aaa; font-size:11px;">~firma digital~</div>
+                    <div class="pdf-sign-line"></div>
+                    <div class="pdf-sign-name">LIZ Y. CORDOVA REYES</div>
+                    <div class="pdf-sign-role">AUDITOR</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pdf-panel">
+              <div class="pdf-panel-title">Generar Reporte PDF</div>
+              <div>
+                <div class="pdf-input-label">Gerente en turno</div>
+                <input class="pdf-input" value="Kevin Gabriel Rodriguez">
+              </div>
+              <div>
+                <div class="pdf-input-label">Firma del gerente</div>
+                <div class="sign-placeholder sign-captured">✓ Firma capturada</div>
+              </div>
+              <div>
+                <div class="pdf-input-label">Auditor</div>
+                <input class="pdf-input" value="Liz Yenisei Cordova Reyes">
+              </div>
+              <div>
+                <div class="pdf-input-label">Firma del auditor</div>
+                <div class="sign-placeholder">+ Capturar firma</div>
+              </div>
+              <div>
+                <div class="pdf-input-label">Observaciones generales</div>
+                <textarea class="pdf-input" rows="3" style="resize:none; line-height:1.5">Estación en buen estado general. Se detectaron 2 elementos que requieren atención correctiva urgente.</textarea>
+              </div>
+              <div>
+                <div class="pdf-input-label">Incluir zonas</div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                  <span style="font-family:var(--mono); font-size:10px; padding:4px 10px; border-radius:4px; background:rgba(108,99,255,0.15); color:var(--accent2); border:1px solid rgba(108,99,255,0.2); cursor:pointer;">Todas ✓</span>
+                  <span style="font-family:var(--mono); font-size:10px; padding:4px 10px; border-radius:4px; background:var(--bg); color:var(--text3); border:1px solid var(--border); cursor:pointer;">Solo zona 02</span>
+                </div>
+              </div>
+              <button class="pdf-generate-btn">⤓ Descargar PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: CATÁLOGOS ================== -->
+    <div id="screen-catalogos" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots"><div class="browser-dot" style="background:#f87171"></div><div class="browser-dot" style="background:#fbbf24"></div><div class="browser-dot" style="background:#34d399"></div></div>
+          <div class="browser-url">https://tdg.tuservidor.com/admin/catalogos</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="dash-main">
+            <div class="dash-topbar">
+              <div class="dash-title">Gestión de Catálogos</div>
+              <button class="btn btn-primary">+ Nuevo Elemento</button>
+            </div>
+            
+            <div class="inner-tabs">
+              <div class="inner-tab">Zonas Estructurales</div>
+              <div class="inner-tab active">Elementos Técnicos</div>
+              <div class="inner-tab">Criterios de Evaluación</div>
+              <div class="inner-tab">Normativas (ASEA/PROFECO)</div>
+            </div>
+
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Cód.</th>
+                    <th>Abrev.</th>
+                    <th>Elemento Técnico</th>
+                    <th>Zona Perteneciente</th>
+                    <th>Criterios Asociados</th>
+                    <th>Estatus</th>
+                    <th style="text-align:right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--text2)">001</td>
+                    <td style="font-family:var(--mono); color:var(--accent)">FACCOM</td>
+                    <td style="font-weight:500">Facturas combustible</td>
+                    <td>06. Documentos</td>
+                    <td><span style="font-family:var(--mono); font-size:11px">2 reglas</span></td>
+                    <td><span class="status-badge status-active">Activo</span></td>
+                    <td style="text-align:right; font-size:16px; letter-spacing:4px; color:var(--text3); cursor:pointer">✎ 🗑</td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--text2)">002</td>
+                    <td style="font-family:var(--mono); color:var(--accent)">PERM</td>
+                    <td style="font-weight:500">Permisos / Autorizaciones</td>
+                    <td>06. Documentos</td>
+                    <td><span style="font-family:var(--mono); font-size:11px">5 reglas</span></td>
+                    <td><span class="status-badge status-active">Activo</span></td>
+                    <td style="text-align:right; font-size:16px; letter-spacing:4px; color:var(--text3); cursor:pointer">✎ 🗑</td>
+                  </tr>
+                  <tr>
+                    <td style="font-family:var(--mono); color:var(--text2)">015</td>
+                    <td style="font-family:var(--mono); color:var(--accent)">MOTO</td>
+                    <td style="font-weight:500">Motobombas</td>
+                    <td>02. Almacenamiento</td>
+                    <td><span style="font-family:var(--mono); font-size:11px">8 reglas</span></td>
+                    <td><span class="status-badge status-active">Activo</span></td>
+                    <td style="text-align:right; font-size:16px; letter-spacing:4px; color:var(--text3); cursor:pointer">✎ 🗑</td>
+                  </tr>
+                  <tr style="opacity:0.6">
+                    <td style="font-family:var(--mono); color:var(--text2)">099</td>
+                    <td style="font-family:var(--mono); color:var(--text3)">OLD-REG</td>
+                    <td style="font-weight:500; text-decoration:line-through">Registro Obsoleto 2024</td>
+                    <td>01. Zona General</td>
+                    <td><span style="font-family:var(--mono); font-size:11px">0 reglas</span></td>
+                    <td><span class="status-badge status-inactive">Inactivo</span></td>
+                    <td style="text-align:right; font-size:16px; letter-spacing:4px; color:var(--text3); cursor:pointer">✎ 🗑</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="margin-top:16px; font-family:var(--mono); font-size:10px; color:var(--text3);">
+              // Los cambios en catálogos se descargarán en las tabletas de los auditores en su próxima sincronización WiFi.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: USUARIOS ================== -->
+    <div id="screen-usuarios" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots"><div class="browser-dot" style="background:#f87171"></div><div class="browser-dot" style="background:#fbbf24"></div><div class="browser-dot" style="background:#34d399"></div></div>
+          <div class="browser-url">https://tdg.tuservidor.com/admin/usuarios</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="dash-main">
+            <div class="dash-topbar">
+              <div class="dash-title">Administración de Usuarios</div>
+              <button class="btn btn-primary">+ Nuevo Usuario</button>
+            </div>
+            
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Usuario (Persona)</th>
+                    <th>Username</th>
+                    <th>Rol Corporativo</th>
+                    <th>Último Acceso</th>
+                    <th>Estatus</th>
+                    <th style="text-align:right">Editar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="user-cell">
+                        <div class="avatar" style="background:var(--accent2)">KR</div>
+                        <div>
+                          <div class="user-info-name">Kevin Gabriel Rodriguez</div>
+                          <div class="user-info-mail">kevin.rodriguez@terceriasdg.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); color:var(--text2)">krodriguez</td>
+                    <td><span class="status-badge" style="background:rgba(108,99,255,0.1); color:var(--accent2); border:1px solid rgba(108,99,255,0.2)">Supervisor Admin</span></td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text2)">Hace 2 horas (IP: 192.168.1.5)</td>
+                    <td><span class="status-badge status-active">Activo</span></td>
+                    <td style="text-align:right; font-size:16px; color:var(--text3); cursor:pointer">⚙</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="user-cell">
+                        <div class="avatar" style="background:var(--green)">LC</div>
+                        <div>
+                          <div class="user-info-name">Liz Yenisei Cordova Reyes</div>
+                          <div class="user-info-mail">liz.cordova@terceriasdg.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); color:var(--text2)">lcordova</td>
+                    <td><span class="status-badge" style="background:rgba(52,211,153,0.1); color:var(--green); border:1px solid rgba(52,211,153,0.2)">Auditor Campo</span></td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text2)">Ayer 14:30 (App Android)</td>
+                    <td><span class="status-badge status-active">Activo</span></td>
+                    <td style="text-align:right; font-size:16px; color:var(--text3); cursor:pointer">⚙</td>
+                  </tr>
+                  <tr style="opacity:0.6">
+                    <td>
+                      <div class="user-cell">
+                        <div class="avatar" style="background:var(--border2); color:var(--text3)">JP</div>
+                        <div>
+                          <div class="user-info-name">Juan Pérez (Ex-empleado)</div>
+                          <div class="user-info-mail">juan.perez@terceriasdg.com</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); color:var(--text3)">jperez</td>
+                    <td><span class="status-badge" style="background:var(--bg); color:var(--text3); border:1px solid var(--border)">Auditor Campo</span></td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text3)">15 Feb 2024</td>
+                    <td><span class="status-badge status-inactive">Suspendido</span></td>
+                    <td style="text-align:right; font-size:16px; color:var(--text3); cursor:pointer">⚙</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================== SCREEN: MDM (DISPOSITIVOS) ================== -->
+    <div id="screen-mdm" class="screen">
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="browser-dots"><div class="browser-dot" style="background:#f87171"></div><div class="browser-dot" style="background:#fbbf24"></div><div class="browser-dot" style="background:#34d399"></div></div>
+          <div class="browser-url">https://tdg.tuservidor.com/admin/dispositivos-mdm</div>
+        </div>
+        <div class="dash-layout">
+          <div class="dash-sidebar">
+            <div class="sidebar-logo"><div class="sidebar-logo-text">Tercerías<span>DG</span></div><div class="sidebar-logo-sub">// backoffice</div></div>
+            <div class="sidebar-section">Principal</div>
+            <div class="sidebar-item"><span class="sidebar-icon">▦</span> Dashboard</div>
+            <div class="sidebar-item"><span class="sidebar-icon">📍</span> Estaciones</div>
+            <div class="sidebar-item"><span class="sidebar-icon">🔍</span> Mesa de Revisión</div>
+            <div class="sidebar-item"><span class="sidebar-icon">⊞</span> Kanban Hallazgos</div>
+            <div class="sidebar-section">Administración</div>
+            <div class="sidebar-item"><span class="sidebar-icon">≡</span> Catálogos</div>
+            <div class="sidebar-item active"><span class="sidebar-icon">📱</span> Dispositivos MDM</div>
+            <div class="sidebar-item"><span class="sidebar-icon">👤</span> Usuarios</div>
+          </div>
+          <div class="dash-main">
+            <div class="dash-topbar">
+              <div>
+                <div class="dash-title">Control de Hardware (MDM)</div>
+                <div style="font-family:var(--mono); font-size:11px; color:var(--text3); margin-top:4px">Mobile Device Management — Seguridad de API</div>
+              </div>
+              <button class="btn btn-primary">+ Autorizar Nueva Tableta</button>
+            </div>
+
+            <div class="kpi-row" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="kpi-card" style="--kpi-color: #34d399; padding: 14px 18px">
+                <div class="kpi-label">Tabletas Confiables</div>
+                <div class="kpi-value" style="font-size:22px">8</div>
+              </div>
+              <div class="kpi-card" style="--kpi-color: #f87171; padding: 14px 18px">
+                <div class="kpi-label">Bloqueadas (Kill Switch)</div>
+                <div class="kpi-value" style="font-size:22px">1</div>
+              </div>
+              <div class="kpi-card" style="--kpi-color: #fbbf24; padding: 14px 18px">
+                <div class="kpi-label">Intentos Rechazados (24h)</div>
+                <div class="kpi-value" style="font-size:22px">14</div>
+              </div>
+            </div>
+            
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Hardware</th>
+                    <th>Identificador Único (ANDROID_ID)</th>
+                    <th>Usuario Vinculado</th>
+                    <th>Última Sincronización</th>
+                    <th style="text-align:right">Acceso API (Kill Switch)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px">
+                        <div style="font-size:20px; opacity:0.8">📱</div>
+                        <div>
+                          <div style="font-weight:600; font-size:12px">Samsung Galaxy Tab Active3</div>
+                          <div style="font-family:var(--mono); font-size:10px; color:var(--text3)">App v1.0.5</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--accent2)">a8b7c6d5e4f3g2h1</td>
+                    <td>Liz Y. Cordova</td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text2)">Hoy, 14:30 hrs</td>
+                    <td style="text-align:right">
+                      <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px">
+                        <span style="font-family:var(--mono); font-size:9px; color:var(--green)">PERMITIDO</span>
+                        <label class="toggle-switch">
+                          <input type="checkbox" checked>
+                          <span class="toggle-slider"></span>
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px">
+                        <div style="font-size:20px; opacity:0.8">📱</div>
+                        <div>
+                          <div style="font-weight:600; font-size:12px">Motorola Moto G60</div>
+                          <div style="font-family:var(--mono); font-size:10px; color:var(--text3)">App v1.0.5</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--accent2)">x9y8z7w6v5u4t3s2</td>
+                    <td>Miguel A.</td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text2)">Ayer, 09:15 hrs</td>
+                    <td style="text-align:right">
+                      <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px">
+                        <span style="font-family:var(--mono); font-size:9px; color:var(--green)">PERMITIDO</span>
+                        <label class="toggle-switch">
+                          <input type="checkbox" checked>
+                          <span class="toggle-slider"></span>
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr style="background:rgba(248,113,113,0.05)">
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px">
+                        <div style="font-size:20px; opacity:0.4; filter:grayscale(1)">📱</div>
+                        <div>
+                          <div style="font-weight:600; font-size:12px; color:var(--text3); text-decoration:line-through">Xiaomi Pad 5 (Extraviada)</div>
+                          <div style="font-family:var(--mono); font-size:10px; color:var(--red)">Alerta de seguridad</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--text3)">m1n2o3p4q5r6s7t8</td>
+                    <td style="color:var(--text3)">Juan Pérez</td>
+                    <td style="font-family:var(--mono); font-size:11px; color:var(--red)">Intento bloqueado hace 2h</td>
+                    <td style="text-align:right">
+                      <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px">
+                        <span style="font-family:var(--mono); font-size:9px; color:var(--red)">BLOQUEADO</span>
+                        <label class="toggle-switch">
+                          <input type="checkbox">
+                          <span class="toggle-slider"></span>
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ VIEW 3: SCHEMA ═══════════════ -->
+<div id="view-schema" class="view">
+  <div class="schema-container">
+    <div class="schema-header">
+      <h2>Modelo de Datos — Brecha App → Servidor</h2>
+      <p style="font-family:var(--mono); font-size:12px; color:var(--text3); margin-top:8px">// campos existentes · campos a agregar · relaciones clave</p>
+    </div>
+    <div class="schema-grid">
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">EvidenciaEntity</span>
+          <span class="schema-row-count">Room SQLite · Android</span>
+        </div>
+        <div class="schema-fields">
+          <div class="schema-field"><span class="field-pk">PK</span><span class="field-name">id</span><span class="field-type">Long</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">rutaArchivo</span><span class="field-type">String</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">nombreEstacion</span><span class="field-type">String</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">zona</span><span class="field-type">String</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">codigoTecnico</span><span class="field-type">String?</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">fechaCaptura</span><span class="field-type">Long</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">latitud</span><span class="field-type">Double? ⚠null</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">longitud</span><span class="field-type">Double? ⚠null</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">observacion</span><span class="field-type">String?</span></div>
+          <div class="schema-field"><span class="field-new">NEW</span><span class="field-name">sincronizado</span><span class="field-type">Boolean=false</span></div>
+          <div class="schema-field"><span class="field-new">NEW</span><span class="field-name">idDetalleServidor</span><span class="field-type">String?=null</span></div>
+        </div>
+        <div class="field-note">Solo 2 campos nuevos. Sin romper funcionalidad offline.</div>
+      </div>
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">DetalleAuditoria</span>
+          <span class="schema-row-count">SQL Server · Servidor</span>
+        </div>
+        <div class="schema-fields">
+          <div class="schema-field"><span class="field-pk">PK</span><span class="field-name">IdDetalle</span><span class="field-type">varchar (UUID)</span></div>
+          <div class="schema-field"><span class="field-fk">FK</span><span class="field-name">FolioReporte</span><span class="field-type">→ Auditorias</span></div>
+          <div class="schema-field"><span class="field-fk">FK</span><span class="field-name">IdCriterio</span><span class="field-type">→ CriteriosEval.</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">Resultado</span><span class="field-type">varchar</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">FechaCaptura</span><span class="field-type">datetime</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">Latitud</span><span class="field-type">decimal(10,8)?</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">Longitud</span><span class="field-type">decimal(11,8)?</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name" style="color:var(--accent2)">RutaArchivoServidor</span><span class="field-type">varchar</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">ObservacionAuditor</span><span class="field-type">text</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">TipoEvidencia</span><span class="field-type">'JPG'|'MP4'</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">Activo</span><span class="field-type">boolean</span></div>
+        </div>
+        <div class="field-note">RutaArchivoServidor = ruta relativa. Nunca la ruta física absoluta.</div>
+      </div>
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">Resolución de IDs</span>
+          <span class="schema-row-count">Lógica del backend</span>
+        </div>
+        <div class="schema-fields">
+          <div class="schema-field" style="flex-direction:column; align-items:flex-start; gap:4px; padding:8px 18px;">
+            <div style="font-family:var(--mono); font-size:10px; color:var(--yellow)">App envía →</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--text)">"3108 - OLMECA I"</div>
+            <div style="font-family:var(--mono); font-size:10px; color:var(--text3)">→ split(' - ')[0] = "3108"</div>
+            <div style="font-family:var(--mono); font-size:10px; color:var(--green)">→ SELECT IdEstacion WHERE Clave='3108'</div>
+          </div>
+          <div style="height:1px; background:var(--border); margin:4px 0;"></div>
+          <div class="schema-field" style="flex-direction:column; align-items:flex-start; gap:4px; padding:8px 18px;">
+            <div style="font-family:var(--mono); font-size:10px; color:var(--yellow)">App envía →</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--text)">"02. Zona de almacenamiento"</div>
+            <div style="font-family:var(--mono); font-size:10px; color:var(--green)">→ SELECT IdZona WHERE Nombre=zona</div>
+          </div>
+          <div style="height:1px; background:var(--border); margin:4px 0;"></div>
+          <div class="schema-field" style="flex-direction:column; align-items:flex-start; gap:4px; padding:8px 18px;">
+            <div style="font-family:var(--mono); font-size:10px; color:var(--yellow)">App envía →</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--text)">codigoTecnico: "001"</div>
+            <div style="font-family:var(--mono); font-size:10px; color:var(--green)">→ SELECT IdElemento WHERE Codigo3Dig='001' AND IdZona=X</div>
+          </div>
+          <div style="height:1px; background:var(--border); margin:4px 0;"></div>
+          <div class="schema-field" style="flex-direction:column; align-items:flex-start; gap:4px; padding:8px 18px;">
+            <div style="font-family:var(--mono); font-size:10px; color:var(--yellow)">App envía →</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--text)">fechaCaptura: 1720001234000</div>
+            <div style="font-family:var(--mono); font-size:10px; color:var(--green)">→ new Date(ms) → datetime SQL Server</div>
+          </div>
+        </div>
+        <div class="field-note">El backend hace el mapeo. La app no necesita saber de IDs.</div>
+      </div>
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">Estructura File System</span>
+          <span class="schema-row-count">/var/tdg-storage/</span>
+        </div>
+        <div class="schema-fields" style="padding:16px 18px;">
+          <div style="font-family:var(--mono); font-size:11px; line-height:1.9; color:var(--text2)">
+            <span style="color:var(--accent2)">evidencias/</span><br>
+            &nbsp;&nbsp;<span style="color:var(--text3)">2025/</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--text3)">07/</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--yellow)">est-1/</span> <span style="color:var(--text3); font-size:9px">← IdEstacion</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--green)">RPT-2025-07-001/</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--text)">det-abc_evidence.jpg</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--blue)">det-xyz_evidence.mp4</span><br>
+            <br>
+            <span style="color:var(--accent2)">reportes-pdf/</span><br>
+            &nbsp;&nbsp;<span style="color:var(--text3)">2025/</span><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--green)">RPT-2025-07-001.pdf</span><br>
+            <br>
+            <span style="color:var(--accent2)">temp-uploads/</span><br>
+            &nbsp;&nbsp;<span style="color:var(--text3)">uuid-temporal/</span> <span style="color:var(--red); font-size:9px">← limpieza cada hora</span>
+          </div>
+        </div>
+        <div class="field-note">Max ~500 archivos por carpeta hoja. Sin colapso de inodos.</div>
+      </div>
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">DispositivosAutorizados</span>
+          <span class="schema-row-count">Kill Switch MDM</span>
+        </div>
+        <div class="schema-fields">
+          <div class="schema-field"><span class="field-pk">PK</span><span class="field-name">IdDispositivo</span><span class="field-type">integer</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name" style="color:var(--accent2)">IdentificadorUnico</span><span class="field-type">ANDROID_ID</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name">Modelo</span><span class="field-type">varchar</span></div>
+          <div class="schema-field"><span class="field-fk">FK</span><span class="field-name">IdUsuarioAsignado</span><span class="field-type">→ Usuarios</span></div>
+          <div class="schema-field"><span style="width:32px;flex-shrink:0"></span><span class="field-name" style="color:var(--red)">Activo</span><span class="field-type">boolean ← Kill Switch</span></div>
+        </div>
+        <div style="padding:12px 18px; display:flex; flex-direction:column; gap:8px;">
+          <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:10px; font-size:11px;">
+            <div style="font-family:var(--mono); font-size:9px; color:var(--text3); margin-bottom:4px">FLUJO MDM</div>
+            <div style="color:var(--text2); line-height:1.6;">
+              Header <span style="color:var(--accent2); font-family:var(--mono)">X-Device-ID</span> en cada request → validar vs tabla → si Activo=false → HTTP 403 inmediato
+            </div>
+          </div>
+        </div>
+        <div class="field-note">La app obtiene ANDROID_ID de Settings.Secure en primer boot.</div>
+      </div>
+
+      <div class="schema-card">
+        <div class="schema-card-header">
+          <span class="schema-table-name">Endpoints Principales</span>
+          <span class="schema-row-count">API REST · Fastify</span>
+        </div>
+        <div style="padding:12px 18px; display:flex; flex-direction:column; gap:6px;">
+          <div style="font-family:var(--mono); font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Mobile</div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--blue)">POST</span><span style="color:var(--text2)">/mobile/auth/activar</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--blue)">POST</span><span style="color:var(--text2)">/mobile/sync/metadata</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--blue)">POST</span><span style="color:var(--text2)">/mobile/sync/archivo/:id</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--green)">GET</span><span style="color:var(--text2)">/mobile/sync/verificar</span></div>
+          <div style="height:8px"></div>
+          <div style="font-family:var(--mono); font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Web</div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--green)">GET</span><span style="color:var(--text2)">/web/dashboard/resumen</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--green)">GET</span><span style="color:var(--text2)">/web/auditorias/:folio/evidencias</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--yellow)">PATCH</span><span style="color:var(--text2)">/web/hallazgos/:id/estatus</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--green)">GET</span><span style="color:var(--text2)">/web/evidencias/:id/url-firmada</span></div>
+          <div style="font-family:var(--mono); font-size:11px; display:flex; gap:8px;"><span style="color:var(--green)">GET</span><span style="color:var(--text2)">/web/auditoria/:folio/datos-pdf</span></div>
+        </div>
+        <div class="field-note">URLs firmadas HMAC de 30 min para archivos privados.</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  function showView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('view-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.screen-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+</script>
+</body>
+</html>
